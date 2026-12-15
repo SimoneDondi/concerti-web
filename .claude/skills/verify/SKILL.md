@@ -47,6 +47,13 @@ const ctx = await browser.newContext({ viewport: { width: 402, height: 874 } });
 - Playwright: NON usare `text=Accedi` (combacia col testo di aiuto) — usare `.sheet button.btn-accent`. Per il confirm di eliminazione usare `page.locator('.sheet button', { hasText: 'Elimina' })` (il titolo "Eliminare il concerto?" è un div).
 - Push debounced 1.5s: attendere ~4s dopo una modifica prima di controllare il server.
 
+## Apertura offline (sw.js)
+
+- Il service worker tiene in cache (`concerti-app`) index.html e tutto ciò che carica, CDN comprese; l'elenco si ricava da index.html. La copia si sostituisce solo se ogni file è arrivato intero.
+- Per le prove che non riguardano l'offline usare `newContext({ serviceWorkers: 'block' })`: altrimenti un .jsx modificato senza alzare `?v=` si vede solo alla seconda apertura.
+- Per provare l'offline vero: `launchPersistentContext` su un profilo temporaneo, aprire con rete, chiudere, spegnere il server, cancellare `Default/Cache` e `Default/Code Cache`, riaprire con `--host-resolver-rules=MAP * ~NOTFOUND`.
+- Sync senza rete: `ctx.setOffline(true)` fa scattare `navigator.onLine` e gli eventi; le modifiche restano in `concerti_meta_v1.dirty` e partono al ritorno della rete.
+
 ## Gotcha
 
 - Bump di `?v=` in index.html quando si tocca un file .jsx (convenzione cache-busting del repo).

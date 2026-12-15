@@ -98,8 +98,8 @@ function Search({ existingNames, onAddFromSearch }) {
       setResults(evs.map(mapTicketmaster));
       if (!evs.length) setError('Nessun evento trovato su Ticketmaster.');
     } catch (e) {
+      runMock(query); // azzera l'errore: il messaggio va messo dopo
       setError('Connessione a Ticketmaster non riuscita — mostro risultati di esempio.');
-      runMock(query);
     } finally { setLoading(false); }
   }
 

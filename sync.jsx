@@ -142,6 +142,8 @@ function useCloudSync(concerts, setConcerts) {
   const listRef = React.useRef(concerts);
   listRef.current = concerts;
   const pushTimer = React.useRef(null);
+  const [offline, setOffline] = React.useState(!navigator.onLine);
+  const pending = React.useRef(false); // sync saltata o fallita: da ripetere appena c'è rete
 
   React.useEffect(() => {
     if (!sbClient) return;
@@ -150,13 +152,18 @@ function useCloudSync(concerts, setConcerts) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Senza rete non si tenta nulla: il rinnovo della sessione terrebbe occupata la coda
+  // per decine di secondi. Le modifiche restano in dirty.
   const syncNow = React.useCallback(() => enqueue(async () => {
+    pending.current = true;
+    if (!navigator.onLine) return;
     if (!sbClient || !(await currentUser())) return;
     setStatus('sync');
     try {
       const snapshot = listRef.current;
       const merged = await fullSync(snapshot);
       if (merged) setConcerts(current => rebase(snapshot, current, merged));
+      pending.current = false;
       setLastSync(new Date());
       setStatus('ok');
     } catch (e) {
@@ -169,13 +176,30 @@ function useCloudSync(concerts, setConcerts) {
   const uid = user && user.id;
   React.useEffect(() => { if (uid) syncNow(); }, [uid, syncNow]);
 
+  // recupera quando torna la rete, o al ritorno in primo piano (da sospesa l'app non riceve 'online')
+  React.useEffect(() => {
+    const onChange = () => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine && !document.hidden && pending.current) syncNow();
+    };
+    window.addEventListener('online', onChange);
+    window.addEventListener('offline', onChange);
+    document.addEventListener('visibilitychange', onChange);
+    return () => {
+      window.removeEventListener('online', onChange);
+      window.removeEventListener('offline', onChange);
+      document.removeEventListener('visibilitychange', onChange);
+    };
+  }, [syncNow]);
+
   const schedulePush = React.useCallback(() => {
     clearTimeout(pushTimer.current);
     pushTimer.current = setTimeout(() => enqueue(async () => {
+      if (!navigator.onLine) { pending.current = true; return; }
       if (!(await currentUser())) return; // le modifiche restano in dirty per il prossimo login
       setStatus('sync');
       try { await pushDirty(listRef.current); setLastSync(new Date()); setStatus('ok'); }
-      catch (e) { console.error('push fallito', e); setStatus('error'); }
+      catch (e) { console.error('push fallito', e); pending.current = true; setStatus('error'); }
     }), 1500);
   }, []);
 
@@ -204,7 +228,7 @@ function useCloudSync(concerts, setConcerts) {
     }
   }, []);
 
-  return { available: !!sbClient, user, status, lastSync, syncNow, markChanged, markDeleted, signup,
+  return { available: !!sbClient, user, status: offline ? 'offline' : status, lastSync, syncNow, markChanged, markDeleted, signup,
     auth: sbClient ? sbClient.auth : null };
 }
 
@@ -242,6 +266,7 @@ function SyncSheet({ open, onClose, sync }) {
     sync: 'Sincronizzazione…',
     ok: 'Sincronizzato' + (sync.lastSync ? ` · ${fmtTime(sync.lastSync.toISOString())}` : ''),
     error: 'Errore di sincronizzazione — riprova',
+    offline: 'Sei offline: il backup riparte da solo quando torna la rete',
   }[sync.status] || '';
 
   return (
@@ -253,7 +278,7 @@ function SyncSheet({ open, onClose, sync }) {
           <React.Fragment>
             <p className="key-help">Accesso come <b>{sync.user.email}</b></p>
             <p className="key-help" style={{ opacity: 0.75 }}>{statusLabel}</p>
-            <GlassButton accent onClick={sync.syncNow} disabled={sync.status === 'sync'}
+            <GlassButton accent onClick={sync.syncNow} disabled={sync.status === 'sync' || sync.status === 'offline'}
               style={{ width: '100%', height: 48, marginTop: 10 }}>
               <Icon name="cloud" size={18} /> Sincronizza ora
             </GlassButton>
@@ -262,6 +287,9 @@ function SyncSheet({ open, onClose, sync }) {
             <button className="link-btn" style={{ width: '100%', marginTop: 12 }}
               onClick={async () => { if (push.state === 'on') await push.disable().catch(() => {}); await sync.auth.signOut(); }}>Esci dall'account</button>
           </React.Fragment>
+        ) : sync.status === 'offline' ? (
+          // senza rete una sessione scaduta non si può rinnovare: non far credere di essere usciti dall'account
+          <p className="key-help">Sei offline. Concerti e biglietti restano sul telefono; per l'account e il backup serve la rete.</p>
         ) : (
           <React.Fragment>
             <p className="key-help">I concerti restano salvati sul telefono e in più vengono copiati sul cloud: se cambi telefono o perdi i dati, accedi e ritrovi tutto. Con l'accesso puoi anche attivare i promemoria la sera prima dei concerti.</p>

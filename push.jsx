@@ -6,7 +6,8 @@
 const VAPID_PUBLIC = 'BFQNbAE8v4l0kvJv657LCGd1st4whnuDAl05Wab0QW2IgVY9grL4fHojuRA72mrSYOOKvERvvbbcKrjw-YibvzY';
 
 const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const swReady = pushSupported
+// registrato anche dove le push non ci sono: il service worker serve pure all'apertura offline
+const swReady = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch((e) => { console.error('service worker', e); return null; })
   : Promise.resolve(null);
 
@@ -30,7 +31,7 @@ function usePushReminders(user) {
   React.useEffect(() => {
     let alive = true;
     swReady.then(async (reg) => {
-      if (!reg || !alive) return;
+      if (!reg || !alive || !pushSupported) return;
       regRef.current = reg;
       if (Notification.permission === 'denied') { setState('denied'); return; }
       const sub = await reg.pushManager.getSubscription();
