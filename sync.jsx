@@ -96,6 +96,8 @@ async function fullSync(localList) {
   const serverIds = new Set(index.map(r => r.id));
   for (const c of localList) {
     if (!serverIds.has(c.id)) {
+      // gli esempi di un'installazione nuova non sono concerti dell'utente: via, non sul cloud
+      if (isUntouchedSample(c)) { result.delete(c.id); continue; }
       // mai visto dal server: timbra ora (se serve) e pubblica
       if (!c.updatedAt) result.set(c.id, { ...c, updatedAt: now });
       markDirty(c.id);
@@ -120,6 +122,18 @@ async function fullSync(localList) {
   return merged;
 }
 
+// La sync parte da una fotografia della lista e può durare secondi: riporta sul
+// risultato ciò che l'utente ha aggiunto, modificato o eliminato nel frattempo.
+// (upsert crea sempre un oggetto nuovo, quindi basta confrontare i riferimenti)
+function rebase(snapshot, current, merged) {
+  const before = new Map(snapshot.map(c => [c.id, c]));
+  const currentIds = new Set(current.map(c => c.id));
+  const touched = current.filter(c => before.get(c.id) !== c);
+  const touchedIds = new Set(touched.map(c => c.id));
+  const removed = (id) => before.has(id) && !currentIds.has(id);
+  return [...touched, ...merged.filter(c => !touchedIds.has(c.id) && !removed(c.id))];
+}
+
 // ───────────────────────── Hook per l'App ─────────────────────────
 function useCloudSync(concerts, setConcerts) {
   const [user, setUser] = React.useState(null);
@@ -140,8 +154,9 @@ function useCloudSync(concerts, setConcerts) {
     if (!sbClient || !(await currentUser())) return;
     setStatus('sync');
     try {
-      const merged = await fullSync(listRef.current);
-      if (merged) setConcerts(merged);
+      const snapshot = listRef.current;
+      const merged = await fullSync(snapshot);
+      if (merged) setConcerts(current => rebase(snapshot, current, merged));
       setLastSync(new Date());
       setStatus('ok');
     } catch (e) {

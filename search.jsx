@@ -4,20 +4,25 @@ const hueFromName = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (
 const buyUrl = (ev) => (ev.url && /ticketmaster\.it/i.test(ev.url)) ? ev.url : `https://www.ticketmaster.it/search?q=${encodeURIComponent(ev.name)}`;
 
 // ── Dati di esempio usati finché non c'è la chiave API ──
+// giorno e mese senza anno: diventano la prossima ricorrenza, così non scadono mai
+function nextOccurrence(monthDay) {
+  const y = now().getFullYear();
+  return isUpcoming(`${y}-${monthDay}`) ? `${y}-${monthDay}` : `${y + 1}-${monthDay}`;
+}
 const MOCK_EVENTS = [
-  { name:'Olivia Rodrigo', date:'2026-09-14T20:30', cost:79, venue:'Unipol Forum', city:'Assago', address:'Via G. di Vittorio 6', genre:'Pop' },
-  { name:'The Weeknd', date:'2026-08-02T21:00', cost:110, venue:'Stadio San Siro', city:'Milano', address:'Piazzale Angelo Moratti', genre:'R&B' },
-  { name:'Fred again..', date:'2026-10-05T22:00', cost:55, venue:'Fabrique', city:'Milano', address:'Via Fantoli 9', genre:'Elettronica' },
-  { name:'Billie Eilish', date:'2026-07-28T20:45', cost:95, venue:'Ippodromo Snai La Maura', city:'Milano', address:'Via Lampugnano 95', genre:'Pop' },
-  { name:'Travis Scott', date:'2026-09-01T21:00', cost:99, venue:'Stadio Olimpico', city:'Roma', address:'Viale dei Gladiatori', genre:'Hip hop' },
-  { name:'Pulp', date:'2026-06-30T21:00', cost:68, venue:'Ippodromo delle Capannelle', city:'Roma', address:'Via Appia Nuova 1245', genre:'Rock' },
-  { name:'Tyler, The Creator', date:'2026-11-12T21:00', cost:72, venue:'Mediolanum Forum', city:'Assago', address:'Via G. di Vittorio 6', genre:'Hip hop' },
-  { name:'Massive Attack', date:'2026-07-19T21:30', cost:60, venue:'Sequoie Music Park', city:'Bologna', address:'Caserma Mazzoni', genre:'Trip hop' },
-  { name:'Charli XCX', date:'2026-10-22T21:00', cost:58, venue:'Alcatraz', city:'Milano', address:'Via Valtellina 25', genre:'Pop' },
-  { name:'Sabrina Carpenter', date:'2026-09-25T20:30', cost:85, venue:'Unipol Arena', city:'Bologna', address:'Via Gino Cervi 2', genre:'Pop' },
-  { name:'Disclosure', date:'2026-08-16T22:30', cost:50, venue:'Carroponte', city:'Sesto San Giovanni', address:'Via Granelli 1', genre:'Elettronica' },
-  { name:'Vasco Rossi', date:'2026-06-22T21:00', cost:90, venue:'Stadio Euganeo', city:'Padova', address:'Via Nereo Rocco', genre:'Rock' },
-];
+  { name:'Olivia Rodrigo', date:'09-14T20:30', cost:79, venue:'Unipol Forum', city:'Assago', address:'Via G. di Vittorio 6', genre:'Pop' },
+  { name:'The Weeknd', date:'08-02T21:00', cost:110, venue:'Stadio San Siro', city:'Milano', address:'Piazzale Angelo Moratti', genre:'R&B' },
+  { name:'Fred again..', date:'10-05T22:00', cost:55, venue:'Fabrique', city:'Milano', address:'Via Fantoli 9', genre:'Elettronica' },
+  { name:'Billie Eilish', date:'07-28T20:45', cost:95, venue:'Ippodromo Snai La Maura', city:'Milano', address:'Via Lampugnano 95', genre:'Pop' },
+  { name:'Travis Scott', date:'09-01T21:00', cost:99, venue:'Stadio Olimpico', city:'Roma', address:'Viale dei Gladiatori', genre:'Hip hop' },
+  { name:'Pulp', date:'06-30T21:00', cost:68, venue:'Ippodromo delle Capannelle', city:'Roma', address:'Via Appia Nuova 1245', genre:'Rock' },
+  { name:'Tyler, The Creator', date:'11-12T21:00', cost:72, venue:'Mediolanum Forum', city:'Assago', address:'Via G. di Vittorio 6', genre:'Hip hop' },
+  { name:'Massive Attack', date:'07-19T21:30', cost:60, venue:'Sequoie Music Park', city:'Bologna', address:'Caserma Mazzoni', genre:'Trip hop' },
+  { name:'Charli XCX', date:'10-22T21:00', cost:58, venue:'Alcatraz', city:'Milano', address:'Via Valtellina 25', genre:'Pop' },
+  { name:'Sabrina Carpenter', date:'09-25T20:30', cost:85, venue:'Unipol Arena', city:'Bologna', address:'Via Gino Cervi 2', genre:'Pop' },
+  { name:'Disclosure', date:'08-16T22:30', cost:50, venue:'Carroponte', city:'Sesto San Giovanni', address:'Via Granelli 1', genre:'Elettronica' },
+  { name:'Vasco Rossi', date:'06-22T21:00', cost:90, venue:'Stadio Euganeo', city:'Padova', address:'Via Nereo Rocco', genre:'Rock' },
+].map(e => ({ ...e, date: nextOccurrence(e.date) }));
 
 function mapTicketmaster(ev) {
   const v = (ev._embedded && ev._embedded.venues && ev._embedded.venues[0]) || {};

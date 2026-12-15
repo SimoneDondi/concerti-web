@@ -7,6 +7,13 @@ const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "bgStyle": "aurora"
 }/*EDITMODE-END*/;
 
+// tema scelto su questo dispositivo
+const THEME_KEY = 'tema';
+function savedDark() {
+  try { const v = localStorage.getItem(THEME_KEY); return v ? v === 'scuro' : TWEAK_DEFAULTS.dark; }
+  catch (e) { return TWEAK_DEFAULTS.dark; }
+}
+
 const ACCENTS = ['#2ed3b7', '#7c5cff', '#ff5c8a', '#ff9f43', '#0a84ff'];
 
 // sfondo "liquid": blob di colore sfocati che il vetro raccoglie
@@ -43,7 +50,7 @@ function TabBar({ tab, onTab }) {
 }
 
 function App({ initialConcerts }) {
-  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const [t, setTweak] = useTweaks(() => ({ ...TWEAK_DEFAULTS, dark: savedDark() }));
   const [concerts, setConcerts] = React.useState(() => initialConcerts);
   const [tab, setTab] = React.useState('home');
   const [view, setView] = React.useState({ name: 'tabs' });
@@ -52,6 +59,9 @@ function App({ initialConcerts }) {
   const sync = useCloudSync(concerts, setConcerts);
 
   React.useEffect(() => { saveConcerts(concerts); }, [concerts]);
+  React.useEffect(() => {
+    try { localStorage.setItem(THEME_KEY, t.dark ? 'scuro' : 'chiaro'); } catch (e) {}
+  }, [t.dark]);
 
   // L'app in Home resta sospesa in background anche per giorni: ridisegna al
   // ritorno in primo piano e ogni minuto, così "Oggi", i countdown e la
@@ -164,7 +174,7 @@ function App({ initialConcerts }) {
             onEdit={openEdit} onDelete={(c) => setConfirm(c)} onUpdate={upsert} />
         )}
         {view.name === 'form' && (
-          <ConcertForm initial={view.edit} allFriends={allFriends}
+          <ConcertForm initial={view.edit} draft={view.draft} allFriends={allFriends}
             onCancel={() => setView(view.edit ? { name: 'detail', id: view.edit.id } : { name: 'tabs' })}
             onSave={(c) => { upsert(c); setView({ name: 'detail', id: c.id }); setTab('home'); }} />
         )}

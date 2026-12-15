@@ -39,6 +39,8 @@ function toICSDate(d) {
 function buildICS(c) {
   const start = parseDate(c.date);
   const end = new Date(start.getTime() + 3 * 3600000); // 3h durata stimata
+  // senza indirizzo il form salva "venue, città": non ripetere il nome del locale
+  const place = (c.address || '').startsWith(c.venue + ',') ? c.address : [c.venue, c.address].filter(Boolean).join(', ');
   const esc = (s) => String(s || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Concerti//IT', 'CALSCALE:GREGORIAN',
@@ -48,8 +50,8 @@ function buildICS(c) {
     `DTSTART:${toICSDate(start)}`,
     `DTEND:${toICSDate(end)}`,
     `SUMMARY:${esc(c.name)}`,
-    `LOCATION:${esc(c.venue + ', ' + c.address)}`,
-    `DESCRIPTION:${esc('Venue: ' + c.venue + (c.friends && c.friends.length ? '\\nCon: ' + c.friends.join(', ') : '') + '\\nSpesa: ' + fmtEuro2(c.cost))}`,
+    `LOCATION:${esc(place)}`,
+    `DESCRIPTION:${esc('Venue: ' + c.venue + (c.friends && c.friends.length ? '\nCon: ' + c.friends.join(', ') : '') + '\nSpesa: ' + fmtEuro2(c.cost))}`,
     'END:VEVENT', 'END:VCALENDAR',
   ];
   return lines.join('\r\n');
@@ -100,6 +102,11 @@ const SEED = [
   { id:'c11', name:'Måneskin', date:'2025-07-08T21:00', cost:78, venue:'Stadio Olimpico', city:'Roma', address:'Viale dei Gladiatori, Roma', friends:['Marco','Luca'], genre:'Rock', hue:0 },
   { id:'c12', name:'Kendrick Lamar', date:'2025-06-30T21:00', cost:99, venue:'Ippodromo Snai La Maura', city:'Milano', address:'Via Lampugnano 95, Milano', friends:['Andrea'], genre:'Hip hop', hue:45 },
 ];
+
+// esempio mai modificato dall'utente (le modifiche aggiungono updatedAt)
+function isUntouchedSample(c) {
+  return !c.updatedAt && SEED.some(s => s.id === c.id && JSON.stringify(s) === JSON.stringify(c));
+}
 
 // ───────────────────────── Persistenza ─────────────────────────
 // I dati vivono in IndexedDB: quota ampia (i PDF dei biglietti non la esauriscono)
@@ -200,6 +207,6 @@ Object.assign(window, {
   fmtEuro, fmtEuro2, fmtDate, fmtDateLong, fmtTime, fmtDayNum, fmtMonthAbbr,
   MESI, MESI_ABBR, GIORNI, now, parseDate, isUpcoming, daysUntil,
   gmapsUrl, appleMapsUrl, buildICS, downloadICS, openCalendar,
-  SEED, loadConcerts, saveConcerts, newId, getApiKey, setApiKey, idbGet, idbSet,
+  SEED, isUntouchedSample, loadConcerts, saveConcerts, newId, getApiKey, setApiKey, idbGet, idbSet,
   byYear, byMonth, sumCost, topCities, topFriends, yearsPresent, monthlySpend,
 });

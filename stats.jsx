@@ -73,7 +73,7 @@ function Stats({ concerts }) {
   } else {
     chartData = monthlySpend(concerts, year);
     chartLabels = MESI_ABBR.map(m => m[0].toUpperCase() + m[1]);
-    chartHi = year === 2026 ? curMonth : -1;
+    chartHi = year === thisYear ? curMonth : -1;
   }
 
   const monthLabel = MESI[curMonth][0].toUpperCase() + MESI[curMonth].slice(1);

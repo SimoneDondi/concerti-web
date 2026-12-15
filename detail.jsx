@@ -179,9 +179,10 @@ function Field({ label, children }) {
   );
 }
 
-function ConcertForm({ initial, allFriends, onCancel, onSave }) {
+// initial = concerto da modificare; draft = dati precompilati (dalla ricerca) per uno nuovo
+function ConcertForm({ initial, draft, allFriends, onCancel, onSave }) {
   const isEdit = !!initial;
-  const init = initial || {};
+  const init = initial || draft || {};
   const [name, setName] = React.useState(init.name || '');
   const d = init.date ? parseDate(init.date) : null;
   // data locale: toISOString è in UTC e sposterebbe al giorno prima i concerti dopo mezzanotte
@@ -206,6 +207,8 @@ function ConcertForm({ initial, allFriends, onCancel, onSave }) {
     .filter(f => !friends.includes(f))
     .filter(f => !fq || f.toLowerCase().includes(fq))
     .slice(0, fq ? 8 : 6);
+  // i generi di Ticketmaster possono non essere in elenco: tienili come opzione
+  const genres = [...new Set([...Object.keys(GENRE_HUE), init.genre || 'Pop'])];
   const valid = name.trim() && date && venue.trim() && city.trim();
 
   function save() {
@@ -214,7 +217,7 @@ function ConcertForm({ initial, allFriends, onCancel, onSave }) {
       id: init.id || newId(),
       name: name.trim(), date: `${date}T${time}`, cost: Number(cost) || 0,
       venue: venue.trim(), city: city.trim(), address: address.trim() || `${venue.trim()}, ${city.trim()}`,
-      friends, genre, hue: GENRE_HUE[genre] ?? 250, ticketPdf: init.ticketPdf || null, note: note.trim(),
+      friends, genre, hue: GENRE_HUE[genre] ?? init.hue ?? 250, ticketPdf: init.ticketPdf || null, note: note.trim(),
     };
     onSave(concert);
   }
@@ -240,7 +243,7 @@ function ConcertForm({ initial, allFriends, onCancel, onSave }) {
           <Field label="Genere">
             <div className="select-wrap">
               <select className="inp" value={genre} onChange={e => setGenre(e.target.value)}>
-                {Object.keys(GENRE_HUE).map(g => <option key={g} value={g}>{g}</option>)}
+                {genres.map(g => <option key={g} value={g}>{g}</option>)}
               </select>
               <Icon name="chevDown" size={16} style={{ position: 'absolute', right: 12, top: 15, pointerEvents: 'none', opacity: 0.5 }} />
             </div>
